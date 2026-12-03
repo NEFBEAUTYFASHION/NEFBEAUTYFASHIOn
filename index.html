@@ -2265,6 +2265,48 @@
                 border-radius: 24px; padding: 10px 12px;
             }
         }
+
+        /* ═══ TAMBAH STOK ═══ */
+        .btn-add-stock { padding: 3px 10px; margin-left: 6px; border: none; border-radius: 999px; background: var(--pink-pale);
+            color: var(--pink-deep); font-size: 0.75rem; font-weight: 700; cursor: pointer; transition: background .15s; }
+        .btn-add-stock:hover { background: var(--pink-soft); }
+        .addstock-prod { background: var(--pink-bg); border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; }
+        .addstock-name { font-weight: 700; color: var(--text); font-size: 1rem; }
+        .addstock-meta { font-size: 0.8rem; color: var(--text-muted); margin-top: 2px; }
+        .addstock-chips { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+        .addstock-chips button { padding: 6px 14px; border: 1.5px solid var(--pink-soft); background: #fff; color: var(--pink-deep);
+            border-radius: 999px; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
+        .addstock-chips button:hover { background: var(--pink-pale); }
+        .addstock-qty-row { display: flex; align-items: center; gap: 8px; }
+        .addstock-qty-row input { font-size: 1.3rem; font-weight: 700; text-align: center; }
+        .addstock-qty-row span { color: var(--text-muted); font-weight: 600; }
+        .addstock-preview { margin-top: 8px; font-size: 0.85rem; color: var(--text-muted); }
+        .addstock-preview.ok { color: var(--green-dark); }
+
+        /* ═══ UI HP (hanya layar ≤ 768px; desktop tidak tersentuh) ═══ */
+        .mob-cart-bar { display: none; }
+        @media (max-width: 768px) {
+            .mobile-header { padding: 10px 16px; }
+            .mobile-brand { font-size: 1.1rem; }
+            .mobile-header .menu-toggle { display: none !important; }
+            .main-content { padding-top: 58px; }
+            body[data-page="kasir"] .mobile-header { display: none; }
+            body[data-page="kasir"] .main-content { padding-top: calc(env(safe-area-inset-top, 0px) + 10px) !important; }
+            body.kb-open .mobile-bottom-nav { display: none !important; }
+            body.kb-open .mob-cart-bar { display: none !important; }
+            .mob-cart-bar { position: fixed; left: 10px; right: 10px; bottom: 72px; z-index: 880; align-items: center;
+                justify-content: space-between; gap: 10px; padding: 10px 12px 10px 16px; color: #fff; cursor: pointer;
+                background: linear-gradient(135deg, var(--pink-mid), var(--pink-deep)); border-radius: 18px;
+                box-shadow: 0 8px 22px rgba(232,77,133,0.35); }
+            body[data-page="kasir"] .mob-cart-bar.show { display: flex; }
+            body[data-page="kasir"].cart-has-items .main-content { padding-bottom: 150px; }
+            .mob-cart-info { display: flex; flex-direction: column; line-height: 1.2; }
+            .mob-cart-count { font-size: 0.72rem; opacity: .9; font-weight: 600; }
+            .mob-cart-total { font-size: 1.1rem; font-weight: 800; }
+            .mob-cart-pay { border: none; background: #fff; color: var(--pink-deep); font-weight: 800; font-size: 0.95rem;
+                padding: 10px 18px; border-radius: 14px; cursor: pointer; }
+            .mob-cart-pay:active { transform: scale(.97); }
+        }
     </style>
 </head>
 <body>
@@ -2291,6 +2333,7 @@
 
     <header class="mobile-header">
         <div class="mobile-brand">NEF Beauty & Fashion</div>
+        <div id="syncPillMobile" class="sync-pill online"><span class="sync-dot"></span><span id="syncPillTextMobile">Tersambung</span></div>
         <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
     </header>
 
@@ -2300,21 +2343,21 @@
             <span class="mob-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="f" x="3.5" y="3.5" width="7.5" height="7.5" rx="2.4"/><rect class="f" x="13" y="3.5" width="7.5" height="4.5" rx="2"/><rect class="f" x="13" y="10" width="7.5" height="10.5" rx="2.4"/><rect class="f" x="3.5" y="13" width="7.5" height="7.5" rx="2.4"/></svg></span>
             <span class="mob-nav-label">Dashboard</span>
         </button>
-        <button class="mob-nav-btn mob-nav-kasir-btn" id="mobNavKasir" onclick="switchPage('kasir',null);updateMobNav('kasir')">
-            <span class="mob-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M5.2 8.5h13.6l-.9 10.7a2 2 0 0 1-2 1.8H8.1a2 2 0 0 1-2-1.8z"/><path d="M9 8.5V7.4a3 3 0 0 1 6 0v1.1"/><path d="M9.6 13.6c.7 1 1.5 1.5 2.4 1.5s1.7-.5 2.4-1.5"/></svg></span>
-            <span class="mob-nav-label">Kasir</span>
-        </button>
         <button class="mob-nav-btn" id="mobNavBarang" onclick="switchPage('barang',null);updateMobNav('barang')">
             <span class="mob-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="f" x="7" y="14" width="10" height="7" rx="1.8"/><path d="M9 14v-2.8h6V14"/><path class="f" d="M10 11.2V7.6l4-4.1v7.7"/></svg></span>
             <span class="mob-nav-label">Produk</span>
+        </button>
+        <button class="mob-nav-btn mob-nav-kasir-btn" id="mobNavKasir" onclick="switchPage('kasir',null);updateMobNav('kasir')">
+            <span class="mob-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M5.2 8.5h13.6l-.9 10.7a2 2 0 0 1-2 1.8H8.1a2 2 0 0 1-2-1.8z"/><path d="M9 8.5V7.4a3 3 0 0 1 6 0v1.1"/><path d="M9.6 13.6c.7 1 1.5 1.5 2.4 1.5s1.7-.5 2.4-1.5"/></svg></span>
+            <span class="mob-nav-label">Kasir</span>
         </button>
         <button class="mob-nav-btn" id="mobNavLaporan" onclick="switchPage('laporan',null);updateMobNav('laporan')">
             <span class="mob-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M3.5 18.2l5.5-6 4 3.6 7.5-8.6V20h-17z" stroke="none"/><path d="M3.5 17.5l5.5-6 4 3.6 7.5-8.6"/><path d="M16.5 6.5h4v4"/></svg></span>
             <span class="mob-nav-label">Laporan</span>
         </button>
-        <button class="mob-nav-btn" id="mobNavOpname" onclick="switchPage('opname',null);updateMobNav('opname')">
-            <span class="mob-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="f" x="5" y="4.5" width="14" height="16.5" rx="2.6"/><rect x="9" y="2.5" width="6" height="3.6" rx="1.3" fill="currentColor" stroke="none"/><path d="M9 13.4l2.2 2.2 4.1-4.3"/></svg></span>
-            <span class="mob-nav-label">Opname</span>
+        <button class="mob-nav-btn" id="mobNavMenu" onclick="toggleSidebar()">
+            <span class="mob-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15"/><path d="M4.5 12h15"/><path d="M4.5 17h9"/></svg></span>
+            <span class="mob-nav-label">Menu</span>
         </button>
     </nav>
 
@@ -3169,7 +3212,7 @@
         <div class="modal-box" style="max-width:600px;">
             <div class="modal-header"><h3>📦 Daftar Produk Perlu Restok</h3><button class="btn btn-secondary btn-sm" onclick="closeRestockModal()">✕</button></div>
             <div class="table-container" style="max-height: 350px; overflow-y: auto; margin-bottom: 16px;">
-                <table><thead><tr><th>Barcode</th><th>Nama Barang</th><th>Kategori</th><th>Sisa Stok</th></tr></thead><tbody id="restockModalTableBody"></tbody></table>
+                <table><thead><tr><th>Barcode</th><th>Nama Barang</th><th>Kategori</th><th>Sisa Stok</th><th></th></tr></thead><tbody id="restockModalTableBody"></tbody></table>
             </div>
             <div style="text-align: right;"><button class="btn btn-primary" onclick="closeRestockModal()">Tutup</button></div>
         </div>
@@ -3999,7 +4042,7 @@
             if(pageId === 'dashboard') { refreshAppStats(); updateChartsData(); }
             if(pageId === 'barang') { prodActiveCategory = 'all'; prodActiveStock = 'all'; buildCategoryFilters(); renderProductsTable(); }
             if(pageId === 'bundling') { renderBundlesTable(); }
-            if(pageId === 'kasir') { renderKasirProductsTable(); document.getElementById('kasirSearchInput').focus(); }
+            if(pageId === 'kasir') { renderKasirProductsTable(); if (window.innerWidth > 768) document.getElementById('kasirSearchInput').focus(); }
             if(pageId === 'laporan') { loadFinancialReports(); }
             // opname dan laporan dirender oleh override di script 3 via requestAnimationFrame
 
@@ -4752,7 +4795,7 @@
                     <td>${discHtml}</td>
                     <td>
                         <b>${p.stok}</b> <span style="font-size:0.8rem;color:var(--text-muted);">${p.satuan||'pcs'}</span>
-                        <button class="btn btn-secondary btn-sm" onclick="quickAddStock('${p.barcode}')" title="Tambah stok cepat" style="padding:2px 6px; margin-left:4px; font-size:0.78rem;">+Stok</button>
+                        <button type="button" class="btn-add-stock" onclick="quickAddStock('${p.barcode}')" title="Tambah stok">+ Stok</button>
                     </td>
                     <td>${badge}</td>
                     <td style="white-space:nowrap;">
@@ -7125,6 +7168,7 @@
             { id: 'modalNotaPrintOverlay',    fn: 'closeNotaModal' },
             { id: 'modalProductOverlay',      fn: 'closeProductModal' },
             { id: 'modalVoidOverlay',         fn: 'closeVoidModal' },
+            { id: 'modalAddStockOverlay',      fn: 'closeAddStock' },
             { id: 'modalRestockOverlay',      fn: 'closeRestockModal' },
             { id: 'modalCategoryOverlay',     fn: 'closeCategoryModal' },
             { id: 'modalOpnameDetailOverlay', fn: 'closeOpnameDetailModal' },
@@ -7173,6 +7217,50 @@
                 <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
                     <button type="button" class="btn btn-secondary" onclick="closeBundleModal()">Batal</button>
                     <button type="submit" class="btn btn-primary">Simpan Paket</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <!-- BAR RINGKAS KERANJANG (hanya tampil di HP, halaman Kasir) -->
+    <div id="mobCartBar" class="mob-cart-bar" onclick="mobCartBarGo()">
+        <div class="mob-cart-info"><span class="mob-cart-count" id="mobCartCount">0 item</span><span class="mob-cart-total" id="mobCartTotal">Rp 0</span></div>
+        <button type="button" class="mob-cart-pay" onclick="event.stopPropagation(); openPaymentScreen()">Bayar →</button>
+    </div>
+
+    <!-- JENDELA TAMBAH STOK -->
+    <div class="modal-overlay" id="modalAddStockOverlay">
+        <div class="modal-box" style="max-width:420px;">
+            <div class="modal-header"><h3>📦 Tambah Stok</h3><button type="button" class="btn btn-secondary btn-sm" onclick="closeAddStock()">✕</button></div>
+            <form onsubmit="return submitAddStock(event)">
+                <div class="addstock-prod">
+                    <div id="addStockName" class="addstock-name"></div>
+                    <div class="addstock-meta"><span id="addStockCat"></span> · Stok sekarang: <b id="addStockCurrent"></b></div>
+                </div>
+                <div class="form-group">
+                    <label>Jumlah barang yang masuk</label>
+                    <div class="addstock-chips">
+                        <button type="button" onclick="addStockChip(1)">+1</button><button type="button" onclick="addStockChip(5)">+5</button>
+                        <button type="button" onclick="addStockChip(10)">+10</button><button type="button" onclick="addStockChip(20)">+20</button>
+                    </div>
+                    <div class="addstock-qty-row">
+                        <input type="number" id="addStockQty" class="form-control" min="1" step="1" inputmode="numeric" placeholder="0" oninput="updateAddStockPreview()">
+                        <span id="addStockUnit">pcs</span>
+                    </div>
+                    <div id="addStockPreview" class="addstock-preview"></div>
+                </div>
+                <div class="form-group">
+                    <label>Harga beli baru per item <small style="color:var(--text-muted);font-weight:400;">(opsional, kosongkan jika tidak berubah)</small></label>
+                    <input type="number" id="addStockCost" class="form-control" min="0" step="any" inputmode="numeric">
+                </div>
+                <div class="form-group">
+                    <label>Catatan <small style="color:var(--text-muted);font-weight:400;">(opsional)</small></label>
+                    <input type="text" id="addStockNote" class="form-control" maxlength="80" placeholder="mis. dari supplier A">
+                </div>
+                <div style="display:flex;gap:8px;justify-content:flex-end;">
+                    <button type="button" class="btn btn-secondary" onclick="closeAddStock()">Batal</button>
+                    <button type="submit" id="addStockBtn" class="btn btn-primary" disabled>Tambah Stok</button>
                 </div>
             </form>
         </div>
@@ -7227,12 +7315,14 @@ function friendly(e) {
 
 /* ── indikator UI ────────────────────────────────────────────── */
 function setSyncState(s) {
-    const pill = document.getElementById('syncPill');
-    const txt  = document.getElementById('syncPillText');
-    const ban  = document.getElementById('offlineBanner');
-    if (pill) pill.className = 'sync-pill ' + s;
-    if (txt)  txt.textContent = s === 'saving' ? 'Menyimpan…' : (s === 'offline' ? 'Offline' : 'Tersambung');
-    if (ban)  ban.style.display = (s === 'offline') ? 'block' : 'none';
+    const label = s === 'saving' ? 'Menyimpan…' : (s === 'offline' ? 'Offline' : 'Tersambung');
+    [['syncPill', 'syncPillText'], ['syncPillMobile', 'syncPillTextMobile']].forEach(([a, b]) => {
+        const pill = document.getElementById(a), txt = document.getElementById(b);
+        if (pill) pill.className = 'sync-pill ' + s;
+        if (txt) txt.textContent = label;
+    });
+    const ban = document.getElementById('offlineBanner');
+    if (ban) ban.style.display = (s === 'offline') ? 'block' : 'none';
 }
 function showLoading(on, text) {
     const el = document.getElementById('appLoading');
@@ -7647,7 +7737,8 @@ async function doLogout() {
     products = []; salesHistory = []; opnameHistory = []; categories = []; bundles = []; kasManual = []; kasSaldoAwal = 0;
     cart = []; rawCashString = '';
     snapshotAll();
-    document.body.classList.remove('role-owner');
+    document.body.classList.remove('role-owner', 'cart-has-items', 'kb-open');
+    document.body.removeAttribute('data-page');
     showLogin('');
 }
 async function bootOnline() {
@@ -7736,7 +7827,7 @@ async function processCheckout() {
         () => renderKasirProductsTable(),
         () => refreshAppStats(),
         () => updateKasirStatsBar(),
-        () => document.getElementById('kasirSearchInput')?.focus(),
+        () => { if (window.innerWidth > 768) document.getElementById('kasirSearchInput')?.focus(); },
         () => checkLowStockAfterCheckout()
     ];
     steps.forEach(fn => { try { fn(); } catch (e) { console.warn('tampilan pasca-transaksi:', e); } });
@@ -7779,31 +7870,159 @@ async function confirmVoid() {
     setSyncState(navigator.onLine ? 'online' : 'offline');
 }
 
-async function quickRestock(barcode) {
-    const input = document.getElementById('qr-' + barcode);
-    if (!input) return;
-    const tambah = parseInt(input.value) || 0;
-    if (tambah <= 0) { showToast('⚠️ Masukkan jumlah tambahan stok yang valid.'); return; }
-    const prod = products.find(p => p.barcode === barcode);
-    if (!prod) return;
-    if (!navigator.onLine) return alert('Tidak ada koneksi internet.');
-    setSyncState('saving');
-    try {
-        const { data, error } = await sb.rpc('adjust_stock', { p_barcode: barcode, p_delta: tambah, p_tipe: 'restock', p_catatan: 'Restock cepat' });
-        if (error) throw error;
-        setLocalStok(barcode, data);
-    } catch (e) {
-        console.error('restock gagal', e);
-        alert('❌ Restock gagal:\n' + friendly(e));
-        setSyncState(navigator.onLine ? 'online' : 'offline');
-        return;
-    }
-    try {
-        filterProductsTable();
-        showToast(`✅ Stok "${prod.name}" +${tambah} → total ${prod.stok} ${prod.satuan || 'pcs'}`);
-    } catch (e) { console.warn(e); }
-    setSyncState(navigator.onLine ? 'online' : 'offline');
+/* ── TAMBAH STOK (menggantikan tombol "+Stok" yang dulu memanggil fungsi yang tidak ada) ── */
+let _addStockBarcode = null;
+function quickAddStock(barcode) {
+    const p = products.find(x => x.barcode === barcode);
+    if (!p) return;
+    _addStockBarcode = barcode;
+    const unit = p.satuan || 'pcs';
+    document.getElementById('addStockName').textContent = p.name;
+    document.getElementById('addStockCat').textContent = p.category || 'Tanpa kategori';
+    document.getElementById('addStockCurrent').textContent = p.stok + ' ' + unit;
+    document.getElementById('addStockUnit').textContent = unit;
+    document.getElementById('addStockQty').value = '';
+    const cost = document.getElementById('addStockCost');
+    cost.value = ''; cost.placeholder = 'Sekarang ' + formatRupiah(p.hargaBeli);
+    document.getElementById('addStockNote').value = '';
+    updateAddStockPreview();
+    document.getElementById('modalAddStockOverlay').classList.add('show');
+    setTimeout(() => {   // hanya fokus bila jendela masih terbuka untuk produk yang sama
+        if (_addStockBarcode === barcode && document.getElementById('modalAddStockOverlay').classList.contains('show'))
+            document.getElementById('addStockQty').focus();
+    }, 80);
 }
+function closeAddStock() {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // lepas fokus agar keyboard/penanda kb-open tidak tersangkut
+    document.getElementById('modalAddStockOverlay').classList.remove('show');
+    _addStockBarcode = null;
+}
+function addStockChip(n) {
+    const el = document.getElementById('addStockQty');
+    el.value = (parseInt(el.value) || 0) + n;
+    updateAddStockPreview();
+}
+function updateAddStockPreview() {
+    const p = products.find(x => x.barcode === _addStockBarcode);
+    const q = parseInt(document.getElementById('addStockQty').value) || 0;
+    const el = document.getElementById('addStockPreview');
+    const btn = document.getElementById('addStockBtn');
+    if (!p || q <= 0) { el.innerHTML = 'Masukkan jumlah barang yang masuk'; el.classList.remove('ok'); btn.disabled = true; return; }
+    el.innerHTML = `Stok <b>${p.stok}</b> → jadi <b>${p.stok + q}</b> ${p.satuan || 'pcs'}`;
+    el.classList.add('ok'); btn.disabled = false;
+}
+async function submitAddStock(ev) {
+    if (ev) ev.preventDefault();
+    const p = products.find(x => x.barcode === _addStockBarcode);
+    if (!p) return false;
+    const qty = parseInt(document.getElementById('addStockQty').value) || 0;
+    if (qty <= 0) { showToast('⚠️ Masukkan jumlah tambahan stok yang valid.'); return false; }
+    if (!navigator.onLine) { alert('Tidak ada koneksi internet. Stok tidak bisa ditambah saat offline.'); return false; }
+    const costRaw = document.getElementById('addStockCost').value.trim();
+    const newCost = costRaw === '' ? null : Number(costRaw);
+    if (newCost !== null && (!isFinite(newCost) || newCost < 0)) { alert('Harga beli tidak valid.'); return false; }
+    const note = document.getElementById('addStockNote').value.trim();
+    const btn = document.getElementById('addStockBtn');
+    btn.disabled = true; setSyncState('saving');
+    let newStok;
+    try {
+        const { data, error } = await sb.rpc('adjust_stock', { p_barcode: p.barcode, p_delta: qty, p_tipe: 'restock', p_catatan: note || 'Tambah stok' });
+        if (error) throw error;
+        newStok = num(data);
+    } catch (e) {
+        console.error('tambah stok gagal', e);
+        alert('❌ Gagal menambah stok:\n' + friendly(e));
+        btn.disabled = false;
+        setSyncState(navigator.onLine ? 'online' : 'offline');
+        return false;
+    }
+    // ── berhasil di server ──
+    setLocalStok(p.barcode, newStok);
+    if (newCost !== null && newCost !== p.hargaBeli) { p.hargaBeli = newCost; saveToLocalStorage(); }   // harga beli baru lewat jalur sinkron biasa
+    const unit = p.satuan || 'pcs';
+    [() => closeAddStock(),
+     () => filterProductsTable(),
+     () => refreshAppStats(),
+     () => { if (document.getElementById('modalRestockOverlay').classList.contains('show')) openRestockModal(); },
+     () => scheduleRerender(),
+     () => showToast(`✅ ${p.name}: +${qty} → stok sekarang ${newStok} ${unit}`)
+    ].forEach(fn => { try { fn(); } catch (e) { console.warn('tampilan pasca-tambah-stok:', e); } });
+    setSyncState(navigator.onLine ? 'online' : 'offline');
+    return false;
+}
+// Daftar "Perlu Restok" di Dashboard: tiap baris sekarang punya tombol + Stok
+function openRestockModal() {
+    const container = document.getElementById('restockModalTableBody');
+    const low = products.filter(p => p.stok <= (p.minStok || 2));
+    if (!low.length) {
+        container.innerHTML = '<tr><td colspan="5" style="text-align:center;">Stok semua produk aman!</td></tr>';
+    } else {
+        container.innerHTML = low.map(p => `<tr><td><code>${p.barcode}</code></td><td><strong>${p.name}</strong></td><td>${p.category}</td>` +
+            `<td><span class="badge-critical">${p.stok} ${p.satuan || 'pcs'}</span></td>` +
+            `<td><button type="button" class="btn-add-stock" onclick="quickAddStock('${p.barcode}')">+ Stok</button></td></tr>`).join('');
+    }
+    document.getElementById('modalRestockOverlay').classList.add('show');
+}
+
+/* ── UI HP: penanda halaman, menu bawah, bar keranjang, keyboard ── */
+function updateMobNav(pageId) {
+    const map = { dashboard: 'mobNavDash', kasir: 'mobNavKasir', barang: 'mobNavBarang', laporan: 'mobNavLaporan',
+                  opname: 'mobNavMenu', bundling: 'mobNavMenu', kas: 'mobNavMenu' };
+    document.querySelectorAll('.mob-nav-btn').forEach(b => b.classList.remove('active'));
+    const btn = document.getElementById(map[pageId]);
+    if (btn) btn.classList.add('active');
+}
+function updateMobCartBar() {
+    const bar = document.getElementById('mobCartBar');
+    if (!bar) return;
+    const n = cart.reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
+    document.getElementById('mobCartCount').textContent = n + ' item';
+    const tl = document.getElementById('cartTotalLabel');
+    document.getElementById('mobCartTotal').textContent = tl ? (tl.innerText || tl.textContent) : '';
+    const has = cart.length > 0;
+    bar.classList.toggle('show', has);
+    document.body.classList.toggle('cart-has-items', has);
+}
+function mobCartBarGo() {
+    const panel = document.querySelector('.kasir-cart-panel');
+    if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+(function installMobileUi() {
+    // penanda halaman aktif → CSS menyembunyikan header di Kasir (hanya berlaku di layar HP)
+    const origSwitch = window.switchPage;
+    window.switchPage = function (pageId) {
+        const r = origSwitch.apply(this, arguments);
+        document.body.setAttribute('data-page', pageId);
+        try { updateMobCartBar(); } catch (e) {}
+        return r;
+    };
+    // bar "Keranjang · Bayar" mengikuti isi keranjang
+    const origRender = window.renderCart;
+    window.renderCart = function () {
+        const r = origRender.apply(this, arguments);
+        try { updateMobCartBar(); } catch (e) {}
+        return r;
+    };
+    document.addEventListener('DOMContentLoaded', () => {
+        const tl = document.getElementById('cartTotalLabel');
+        if (tl && window.MutationObserver) new MutationObserver(() => { try { updateMobCartBar(); } catch (e) {} })
+            .observe(tl, { childList: true, characterData: true, subtree: true });
+    });
+    // menu bawah & bar keranjang disembunyikan saat keyboard terbuka (HP)
+    const isText = el => !!el && ((el.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'file', 'range', 'color'].includes(el.type)) || el.tagName === 'TEXTAREA');
+    const isMobile = () => window.matchMedia('(max-width: 768px)').matches;
+    document.addEventListener('focusin', e => { if (isMobile() && isText(e.target)) document.body.classList.add('kb-open'); });
+    document.addEventListener('focusout', () => setTimeout(() => { if (!isText(document.activeElement)) document.body.classList.remove('kb-open'); }, 150));
+    // laci menu di HP: ketuk di luar untuk menutup
+    document.addEventListener('click', e => {
+        // pengaman: kalau penanda keyboard tersangkut padahal tidak ada kolom ketik yang aktif, lepas
+        if (document.body.classList.contains('kb-open') && !isText(document.activeElement)) document.body.classList.remove('kb-open');
+        const sb_ = document.getElementById('appSidebar');
+        if (!isMobile() || !sb_ || !sb_.classList.contains('show')) return;
+        if (sb_.contains(e.target) || e.target.closest('#mobNavMenu')) return;
+        sb_.classList.remove('show');
+    });
+})();
 
 async function saveStokOpname() {
     const auditor = document.getElementById('opnamePetugas').value.trim();
