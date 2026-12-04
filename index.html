@@ -8398,5 +8398,110 @@ button, .btn, .menu-item, .mob-nav-btn, .kasir-prod-row, .kasir-prod-card, .cart
     };
 })();
 </script>
+<!-- ═══ NEF SMOOTH PATCH 2 — Dashboard, Manajemen Produk, Filter Kategori ═══ -->
+<style>
+/* scroll umum */
+body { overflow-x: clip; }
+.mobile-header, .mobile-bottom-nav, .mob-cart-bar { will-change: transform; }
+.dash-banner { contain: paint; }
+
+/* Chart: tinggi pasti → tidak resize berulang saat scroll */
+.nef-chart-box { position: relative; width: 100%; height: var(--h, 300px); }
+.nef-chart-box > canvas { position: absolute; inset: 0; }
+
+/* Layar sentuh: matikan hover yang memicu repaint saat jari menyentuh */
+@media (hover: none) {
+    .gz-stat-card:hover, .kasir-prod-card:hover { transform: none; box-shadow: none; }
+    tr:not(.bulk-selected):hover td { background: transparent; }
+    .kasir-prod-row:hover { background: transparent; }
+}
+
+/* Filter produk: satu baris, geser ke samping (tidak menumpuk) */
+.nef-pbar { flex-direction: column !important; align-items: stretch !important; gap: 10px !important; }
+.nef-pbar > div { min-width: 0 !important; width: 100%; }
+.nef-pbar > span { margin-left: 0 !important; }
+.nef-pbar .nef-fgroup { display: flex !important; flex-wrap: nowrap !important; align-items: center; gap: 8px !important; overflow-x: auto; scrollbar-width: none; }
+.nef-pbar .nef-fgroup::-webkit-scrollbar { display: none; }
+.nef-pbar .nef-fgroup > span, .nef-pbar .nef-fgroup .filter-chip { flex-shrink: 0; white-space: nowrap; }
+.nef-pbar .nef-fscroll { flex: 1; min-width: 0; display: flex !important; flex-wrap: nowrap !important; gap: 6px !important;
+    overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 2px 22px 2px 0;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent);
+            mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent); }
+.nef-pbar .nef-fscroll::-webkit-scrollbar { display: none; }
+.filter-chip .nef-cc { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 10px; font-size: .68rem;
+    background: rgba(232,77,133,.12); color: var(--pink-deep); }
+.filter-chip.active .nef-cc { background: rgba(255,255,255,.28); color: #fff; }
+
+@media (max-width: 768px) {
+    .nef-chart-box { height: var(--hm, 240px); }
+    #chartSummaryCards { grid-template-columns: repeat(2, 1fr) !important; }
+    /* tabel produk: geser horizontal di dalam kotaknya, halaman tidak ikut goyang */
+    #page-barang .table-container { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+    #page-barang table { min-width: 760px; }
+}
+</style>
+<script>
+(function () {
+    /* Chart: bungkus canvas dengan kotak bertinggi tetap + kurangi animasi/resize */
+    function box(id, h, hm) {
+        const c = document.getElementById(id);
+        if (!c || c.parentElement.classList.contains('nef-chart-box')) return;
+        const w = document.createElement('div');
+        w.className = 'nef-chart-box';
+        w.style.setProperty('--h', h + 'px'); w.style.setProperty('--hm', hm + 'px');
+        c.parentNode.insertBefore(w, c); w.appendChild(c); c.style.maxHeight = 'none';
+    }
+    box('lineChart', 300, 240); box('barChart', 280, 240);
+    if (window.Chart) { Chart.defaults.resizeDelay = 120; if (Chart.defaults.animation) Chart.defaults.animation.duration = 250; }
+
+    /* Filter kategori: rapi, satu baris, ada jumlah produk, aman untuk nama berapostrof */
+    const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const si = document.getElementById('prodSearchInput');
+    const cf = document.getElementById('prodCategoryFilters');
+    const sf = document.getElementById('stockFilterAll');
+    if (si && cf && sf) {
+        si.parentElement.parentElement.classList.add('nef-pbar');
+        cf.classList.add('nef-fscroll'); cf.parentElement.classList.add('nef-fgroup');
+        sf.parentElement.classList.add('nef-fgroup');
+        cf.addEventListener('click', e => {
+            const b = e.target.closest('[data-cat]');
+            if (b) setCategoryFilter(decodeURIComponent(b.dataset.cat));
+        });
+    }
+    window.buildCategoryFilters = function () {
+        const box_ = document.getElementById('prodCategoryFilters');
+        if (!box_) return;
+        const counts = {};
+        products.forEach(p => { if (p.category) counts[p.category] = (counts[p.category] || 0) + 1; });
+        const cats = Object.keys(counts).sort((a, b) => a.localeCompare(b));
+        box_.innerHTML = ['all', ...cats].map(c => {
+            const label = c === 'all' ? `Semua<span class="nef-cc">${products.length}</span>` : `${esc(c)}<span class="nef-cc">${counts[c]}</span>`;
+            return `<button type="button" class="filter-chip ${prodActiveCategory === c ? 'active' : ''}" data-cat="${encodeURIComponent(c)}">${label}</button>`;
+        }).join('');
+        const a = box_.querySelector('.active');
+        if (a) box_.scrollLeft = a.offsetLeft - box_.clientWidth / 2 + a.offsetWidth / 2;
+    };
+
+    /* Tabel produk: 30 baris per halaman (lebih ringan), paging muncul bila perlu, kembali ke atas saat ganti halaman */
+    prodPageSize = 30;
+    const sel = document.getElementById('prodPageSize');
+    if (sel && !sel.querySelector('option[value="30"]')) {
+        sel.insertAdjacentHTML('afterbegin', '<option value="30">30/halaman</option>'); sel.value = '30';
+    }
+    const _rp = window.renderProductsTable;
+    window.renderProductsTable = function () {
+        const r = _rp.apply(this, arguments);
+        const bar = document.getElementById('prodPaginationBar');
+        const src = prodFilteredCache || products;
+        if (bar && src.length) bar.style.display = src.length > prodPageSize ? 'flex' : 'none';
+        return r;
+    };
+    const _cp = window.prodChangePage;
+    window.prodChangePage = function () { _cp.apply(this, arguments); window.scrollTo({ top: 0 }); };
+
+    try { buildCategoryFilters(); } catch (e) {}
+})();
+</script>
+
 </body>
 </html>
