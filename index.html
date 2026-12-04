@@ -6190,6 +6190,7 @@
         }
     </script>
 
+    
     <!-- Toast notification -->
     <div class="pos-toast" id="posToast"></div>
 
@@ -8232,6 +8233,170 @@ async function saveStokOpname() {
     setSyncState(navigator.onLine ? 'online' : 'offline');
 }
 </script>
+<style>
+button, .btn, .menu-item, .mob-nav-btn, .kasir-prod-row, .kasir-prod-card, .cart-item-row,
+.pay-num-btn, .pay-fast-btn, .pay-method-btn, .numpad-btn, .filter-chip, .kasir-cat-chip,
+.hold-slot-btn, .gz-stat-card, .mob-cart-bar { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.btn, .menu-item, .form-control, .filter-chip, .kasir-cat-chip, .kasir-prod-row, .pay-num-btn, .numpad-btn {
+    transition: background-color .15s, color .15s, border-color .15s, box-shadow .15s, opacity .15s, transform .12s;
+}
+.btn:active, .kasir-prod-row:active, .cart-item-row:active, .kasir-prod-card:active, .pay-fast-btn:active, .numpad-btn:active { transform: scale(.97); }
+.kasir-product-list, .cart-items-list, .kasir-grid-container { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.kasir-prod-row, .kasir-prod-card { contain: layout paint; }
+.kasir-more-hint { text-align:center; padding:12px; font-size:.78rem; color:var(--text-muted); }
+@media (max-width: 768px) {
+    .modal-overlay, .bulk-modal-overlay, #lowStockNotif { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+    .dash-weather-icon { animation: none !important; }
+    .gz-stat-card, .gz-stat-card:hover { transition: none; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .dash-weather-icon { animation: none !important; } }
+</style>
+<script>
+(function () {
+    /* 1) Cuaca: fetch sekali, cache 20 menit (sebelumnya tiap refreshAppStats) */
+    const _w = window.fetchTenggarongWeather; let _wAt = 0, _wBusy = false;
+    window.fetchTenggarongWeather = async function () {
+        if (_wBusy || Date.now() - _wAt < 20 * 60000) return;
+        _wBusy = true;
+        try { await _w(); _wAt = Date.now(); } finally { _wBusy = false; }
+    };
 
+    /* 2) Pencarian kasir: debounce + batasi jumlah item yang dirender */
+    const LIMIT = 80;
+    function keepScroll(el, fn) { const t = el.scrollTop; fn(); el.scrollTop = t; }
+    function hint(n) { return n > LIMIT ? `<div class="kasir-more-hint">Menampilkan ${LIMIT} dari ${n} produk — ketik nama / scan barcode untuk mencari.</div>` : ''; }
+
+    window.renderKasirProductsTableNew = function (filtered) {
+        const list = filtered !== undefined ? filtered : getKasirSellableItems();
+        const box = document.getElementById('kasirProductsTable');
+        if (!box) return;
+        keepScroll(box, () => {
+            if (!list.length) { box.innerHTML = '<div style="text-align:center;padding:32px;color:var(--text-muted);font-size:.85rem;">🔍 Tidak ada produk ditemukan</div>'; return; }
+            const cartQty = new Map(cart.map(i => [i.barcode, i.qty]));
+            const frag = document.createDocumentFragment();
+            list.slice(0, LIMIT).forEach(p => {
+                const min = p.minStok || 2, hf = getHargaFinal(p), q = cartQty.get(p.barcode) || 0;
+                let cls = 'kasir-prod-stok-ok', txt = `${p.stok} ${p.satuan || 'pcs'}`;
+                if (p.stok === 0) { cls = 'kasir-prod-stok-gone'; txt = 'Habis'; } else if (p.stok <= min) { cls = 'kasir-prod-stok-low'; txt = `Sisa ${p.stok}`; }
+                const thumb = p.foto ? `<img src="${p.foto}" class="kasir-prod-thumb" alt="" loading="lazy" decoding="async">` : '<div class="kasir-prod-thumb-ph">🌸</div>';
+                const disc = p.diskonValue > 0 ? `<span style="text-decoration:line-through;color:var(--text-muted);font-size:.7rem;margin-right:3px;">${formatRupiah(p.hargaJual)}</span>` : '';
+                const row = document.createElement('div');
+                row.className = 'kasir-prod-row' + (p.stok === 0 ? ' disabled' : '');
+                row.style.opacity = p.stok === 0 ? '.45' : '1';
+                row.innerHTML = `${thumb}<div class="kasir-prod-info"><div class="kasir-prod-name">${p.name}</div><div class="kasir-prod-sub">${p.category} · <span class="kasir-prod-stok-badge ${cls}">${txt}</span></div></div><div style="text-align:right;flex-shrink:0;">${disc}<div class="kasir-prod-price">${formatRupiah(hf)}</div></div>${q > 0 ? `<div class="kasir-prod-qty-badge">${q}</div>` : ''}`;
+                if (p.stok > 0) row.onclick = () => addToCart(p.barcode);
+                frag.appendChild(row);
+            });
+            box.innerHTML = ''; box.appendChild(frag);
+            if (list.length > LIMIT) box.insertAdjacentHTML('beforeend', hint(list.length));
+        });
+    };
+
+    window.renderKasirGrid = function (filtered) {
+        const list = filtered || getKasirSellableItems();
+        const box = document.getElementById('kasirGridView');
+        if (!box) return;
+        keepScroll(box, () => {
+            if (!list.length) { box.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:32px;color:var(--text-muted);">Tidak ada produk ditemukan</div>'; return; }
+            const frag = document.createDocumentFragment();
+            list.slice(0, LIMIT).forEach(p => {
+                const out = p.stok === 0, min = p.minStok || 2;
+                let sc = '', st = 'Stok: ' + p.stok;
+                if (out) { sc = 'kcs-empty'; st = 'HABIS'; } else if (p.stok <= min) { sc = 'kcs-low'; st = 'Sisa ' + p.stok; }
+                const img = p.foto ? `<img class="kasir-prod-card-img" src="${p.foto}" alt="" loading="lazy" decoding="async">` : '<div class="kasir-prod-card-placeholder">🌸</div>';
+                const card = document.createElement('div');
+                card.className = 'kasir-prod-card' + (out ? ' out-of-stock' : '');
+                card.innerHTML = `${img}<div class="kasir-prod-card-name">${p.name}</div><div class="kasir-prod-card-price">${formatRupiah(getHargaFinal(p))}</div><div class="kasir-prod-card-stock ${sc}">${st}</div>${!out ? '<div class="kasir-card-add-overlay">+ Tambah ke Keranjang</div>' : ''}`;
+                if (!out) card.onclick = () => addToCart(p.barcode);
+                frag.appendChild(card);
+            });
+            box.innerHTML = ''; box.appendChild(frag);
+            if (list.length > LIMIT) box.insertAdjacentHTML('beforeend', `<div style="grid-column:1/-1;" class="kasir-more-hint">Menampilkan ${LIMIT} dari ${list.length} produk — gunakan pencarian.</div>`);
+        });
+    };
+
+    function searchNow() {
+        const q = (document.getElementById('kasirSearchInput')?.value || '').toLowerCase();
+        let f = getKasirSellableItems();
+        if (kasirActiveCategory !== 'all') f = f.filter(p => p.category === kasirActiveCategory);
+        if (q) f = f.filter(p => p.name.toLowerCase().includes(q) || p.barcode.toLowerCase().includes(q));
+        if (kasirCurrentView === 'grid') renderKasirGrid(f); else renderKasirProductsTableNew(f);
+    }
+    let _st = null;
+    window.searchKasirProduct = function () { clearTimeout(_st); _st = setTimeout(searchNow, 120); };
+
+    /* 3) Realtime: render ulang lebih jarang (tidak "loncat" saat mengetik) */
+    let _rt = null;
+    window.scheduleRerender = function () { clearTimeout(_rt); _rt = setTimeout(rerenderCurrent, 600); };
+
+    /* 4) Checkout: nota langsung muncul, refresh stok jalan di belakang */
+    window.processCheckout = async function () {
+        if (_checkoutBusy) return;
+        if (cart.length === 0) return alert('Keranjang belanja kosong.');
+        if (!navigator.onLine) return alert('Tidak ada koneksi internet.\nTransaksi tidak bisa diproses saat offline.');
+
+        const itemsSubtotal = cart.reduce((s, i) => s + ((i.hargaFinal || i.hargaJual) * i.qty), 0);
+        const addonClean = addonItems.filter(a => (parseInt(a.amount) || 0) > 0).map(a => ({ label: a.label || '', amount: parseInt(a.amount) || 0 }));
+        const addonTotal = addonClean.reduce((s, a) => s + a.amount, 0);
+        const finalTotal = itemsSubtotal - activeDiscountValue + addonTotal;
+        const cashPaid = currentPaymentMethod === 'CASH' ? (parseInt(rawCashString) || 0) : finalTotal;
+        if (cashPaid < finalTotal) return alert('Nominal pembayaran tunai kurang dari total belanja.');
+
+        const note = document.getElementById('transaksiNote')?.value?.trim() || '';
+        const payload = cart.map(i => ({
+            barcode: i.barcode, name: i.name, qty: i.qty, harga_jual: i.hargaJual, harga_final: i.hargaFinal || i.hargaJual,
+            diskon_value: i.diskonValue || 0, diskon_type: i.diskonType || 'persen', manual_price: i.manualPrice || 0,
+            satuan: i.satuan || 'pcs', berat_input: i.beratInput || 0, is_bundle: !!i.isBundle
+        }));
+        const affected = [], deltas = [];
+        cart.forEach(i => {
+            if (i.isBundle) (i.bundleItems || []).forEach(c => { affected.push(c.barcode); deltas.push([c.barcode, c.qty * i.qty]); });
+            else { affected.push(i.barcode); deltas.push([i.barcode, i.qty]); }
+        });
+
+        _checkoutBusy = true; setSyncState('saving');
+        let invoice = null;
+        try {
+            const { data, error } = await sb.rpc('checkout', {
+                p_items: payload, p_metode: currentPaymentMethod, p_diskon_nota: activeDiscountValue || 0,
+                p_addon_items: addonClean, p_uang_dibayar: cashPaid, p_catatan: note
+            });
+            if (error) throw error;
+            invoice = mapSale(data);
+        } catch (e) {
+            console.error('checkout gagal', e);
+            alert('❌ Transaksi gagal:\n' + friendly(e) + '\n\nKeranjang tidak dihapus. Periksa stok lalu coba lagi.');
+            try { await refreshProducts(affected); renderKasirProductsTable(); } catch (e2) {}
+            _checkoutBusy = false; setSyncState(navigator.onLine ? 'online' : 'offline');
+            return;
+        }
+
+        // Server sudah mencatat. Kurangi stok lokal seketika agar UI langsung akurat.
+        upsertSaleLocal(invoice);
+        deltas.forEach(([bc, q]) => { const p = products.find(x => x.barcode === bc); if (p) setLocalStok(bc, p.stok - q); });
+        cart = []; rawCashString = ''; payRawCash = ''; addonItems = [];
+        [
+            () => generateNotaHTML(invoice),
+            () => resetDiscountForm(),
+            () => renderAddonList(),
+            () => { const n = document.getElementById('transaksiNote'); if (n) n.value = ''; },
+            () => { const w = document.getElementById('catatanInputWrap'); if (w) w.style.display = 'none'; },
+            () => { const b = document.getElementById('catatanToggleBtn'); if (b) b.textContent = '📝 Tambah catatan transaksi'; },
+            () => closePaymentScreen(),
+            () => renderCart(),
+            () => renderKasirProductsTable(),
+            () => refreshAppStats(),
+            () => updateKasirStatsBar(),
+            () => { if (window.innerWidth > 768) document.getElementById('kasirSearchInput')?.focus(); },
+            () => checkLowStockAfterCheckout()
+        ].forEach(fn => { try { fn(); } catch (e) { console.warn('tampilan pasca-transaksi:', e); } });
+        _checkoutBusy = false;
+        setSyncState(navigator.onLine ? 'online' : 'offline');
+
+        // Sinkron stok dengan server di belakang layar (tanpa menahan nota)
+        refreshProducts(affected).then(() => { try { scheduleRerender(); } catch (e) {} }).catch(e => console.warn(e));
+    };
+})();
+</script>
 </body>
 </html>
