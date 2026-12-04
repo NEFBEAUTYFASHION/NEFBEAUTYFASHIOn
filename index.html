@@ -8503,5 +8503,139 @@ body { overflow-x: clip; }
 })();
 </script>
 
+<!-- ═══ NEF PATCH 3 — perbaikan bug & input aman ═══ -->
+<script>
+(function () {
+    /* 1) Popup stok menipis: tombol "Ke Halaman Produk" diperbaiki (halaman = 'barang'),
+          dan popup hanya muncul sekali per sesi; transaksi berikutnya cukup toast ringkas. */
+    let _lowShown = false;
+    const _lowOrig = window.checkLowStockAfterCheckout;
+    window.checkLowStockAfterCheckout = function () {
+        const low = products.filter(p => p.stok > 0 && p.stok <= (p.minStok || 2)).length;
+        const out = products.filter(p => p.stok === 0).length;
+        if (!low && !out) return;
+        if (_lowShown) { showToast(`⚠️ Stok: ${out} habis · ${low} menipis`, 3500); return; }
+        _lowShown = true;
+        _lowOrig();
+        const ov = document.getElementById('lowStockNotif');
+        if (ov) {
+            const btns = ov.querySelectorAll('button');
+            const go = btns[btns.length - 1];
+            if (go) go.setAttribute('onclick',
+                "document.getElementById('lowStockNotif').remove();switchPage('barang', document.getElementById('menuBarang'));");
+        }
+    };
+    const _logout = window.doLogout;
+    window.doLogout = function () { _lowShown = false; return _logout.apply(this, arguments); };
+
+    /* 2) Restore Excel / simpan data: foto produk yang sudah ada di server tidak ikut terhapus */
+    const _save = window.saveToLocalStorage;
+    window.saveToLocalStorage = function () {
+        try {
+            products.forEach(p => {
+                if (p.fotoPath || p.foto) return;
+                const s = snap.products.get(p.barcode);
+                if (!s) return;
+                const fp = JSON.parse(s.key).foto_path;
+                if (fp) { p.fotoPath = fp; p.foto = fotoUrl(fp); }
+            });
+        } catch (e) { console.warn('pulihkan foto', e); }
+        return _save.apply(this, arguments);
+    };
+
+    /* 3) Input aman: karakter < dan > dibuang dari semua kolom teks; barcode tanpa tanda kutip/backslash */
+    document.addEventListener('input', function (e) {
+        const t = e.target;
+        if (!t || !t.tagName) return;
+        const isText = t.tagName === 'TEXTAREA' ||
+            (t.tagName === 'INPUT' && ['text', 'search', 'tel', ''].includes(t.type || ''));
+        if (!isText) return;
+        const v = t.value;
+        let n = v.replace(/[<>]/g, '');
+        if (t.id === 'prodBarcode') n = n.replace(/["'`\\]/g, '');
+        if (t.classList.contains('addon-label-input')) n = n.replace(/"/g, '');
+        if (n !== v) {
+            const pos = (t.selectionStart || v.length) - (v.length - n.length);
+            t.value = n;
+            try { t.setSelectionRange(pos, pos); } catch (_) {}
+        }
+    }, true);
+    // data lama dari database: bersihkan < > pada nama & kategori saat ditampilkan
+    const _mp = window.mapProduct;
+    window.mapProduct = function (r) {
+        const o = _mp(r);
+        o.name = String(o.name || '').replace(/[<>]/g, '');
+        o.category = String(o.category || '').replace(/[<>]/g, '');
+        return o;
+    };
+    // daftar kategori: tombol hapus aman untuk nama berapostrof
+    window.renderCategoryManageList = function () {
+        const box = document.getElementById('categoryManageList');
+        if (!box) return;
+        box.innerHTML = '';
+        categories.forEach(cat => {
+            const d = document.createElement('div');
+            d.style.cssText = 'display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--gray-border);';
+            const s = document.createElement('span');
+            s.style.cssText = 'font-size:0.9rem; font-weight:500;';
+            s.textContent = cat;
+            const b = document.createElement('button');
+            b.className = 'btn btn-danger btn-sm';
+            b.style.cssText = 'padding:2px 6px; font-size:0.75rem;';
+            b.textContent = '✕';
+            b.onclick = () => deleteCategory(cat);
+            d.append(s, b);
+            box.appendChild(d);
+        });
+    };
+
+    /* 4) Tanggal: jangan pakai new Date("YYYY-MM-DD HH:MM:SS") (Invalid Date di sebagian Safari/iPhone) */
+    window._buildMonthYearOptions = function (monthSelId, yearSelId) {
+        const ms = document.getElementById(monthSelId), ys = document.getElementById(yearSelId);
+        if (!ms || !ys) return;
+        ms.innerHTML = NAMA_BULAN.map((m, i) => `<option value="${i}">${m}</option>`).join('');
+        const years = new Set([new Date().getFullYear()]);
+        const addY = t => { const y = parseInt(String(t).slice(0, 4)); if (y) years.add(y); };
+        salesHistory.forEach(s => addY(s.tanggal));
+        kasManual.forEach(k => addY(k.tanggal));
+        ys.innerHTML = [...years].sort((a, b) => b - a).map(y => `<option value="${y}">${y}</option>`).join('');
+    };
+
+    window.refreshAppStats = function () {
+        const hr = new Date().getHours();
+        const greetings = [
+            { range: [0, 10],  text: 'Selamat Pagi! ☀️',  sub: 'Semangat buka toko hari ini!' },
+            { range: [11, 14], text: 'Selamat Siang! 🌤️', sub: 'Lagi sibuk nih, semangat!' },
+            { range: [15, 17], text: 'Selamat Sore! 🌇',  sub: 'Hampir closing time bestie~' },
+            { range: [18, 23], text: 'Selamat Malam! 🌙', sub: 'Rekapitulasi yuk sebelum tutup!' }
+        ];
+        const g = greetings.find(x => hr >= x.range[0] && hr <= x.range[1]) || greetings[0];
+        const gEl = document.getElementById('dashGreeting'), sEl = document.getElementById('dashBannerSub');
+        if (gEl) gEl.textContent = g.text;
+        if (sEl) sEl.textContent = g.sub;
+        fetchTenggarongWeather();
+
+        const dMonth = parseInt(document.getElementById('dashFilterMonth')?.value ?? new Date().getMonth());
+        const dYear  = parseInt(document.getElementById('dashFilterYear')?.value ?? new Date().getFullYear());
+        const activeSales = salesHistory.filter(s => {
+            if (s.voided) return false;
+            const t = String(s.tanggal);
+            return parseInt(t.slice(5, 7)) - 1 === dMonth && parseInt(t.slice(0, 4)) === dYear;
+        });
+        const totalOmset = activeSales.reduce((a, c) => a + c.totalJual, 0);
+        const _set = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
+        _set('dashOmset', formatRupiah(totalOmset));
+        _set('dashTransaksi', `${activeSales.length} Trx`);
+        _set('dashRestok', `${products.filter(p => p.stok <= (p.minStok || 2)).length} Item`);
+        _set('dashAvgBasket', formatRupiah(activeSales.length > 0 ? Math.round(totalOmset / activeSales.length) : 0));
+        const modal = products.reduce((a, p) => a + (p.hargaBeli * p.stok), 0);
+        const jual  = products.reduce((a, p) => a + (getHargaFinal(p) * p.stok), 0);
+        _set('dashTotalProduk', `${products.length} SKU / ${products.reduce((a, p) => a + p.stok, 0)} pcs`);
+        _set('dashNilaiAset', formatRupiah(modal));
+        _set('dashNilaiAsetSub', `Potensi jual: ${formatRupiah(jual)}`);
+    };
+})();
+</script>
+
 </body>
 </html>
